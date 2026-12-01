@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>유리티지(@youritage) 크리에이터 대시보드</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FBF6F1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="유리티지">
+<meta name="description" content="유리티지(@youritage) 트랙·플랫폼을 고르고 제품 링크와 가이드라인을 넣으면 Claude Code 커맨드·대본·캡션을 한 번에 만듭니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23E85D3F'/%3E%3Ctext x='50' y='70' font-size='56' text-anchor='middle'%3E%F0%9F%A4%96%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- 헤더 -->
+  <header class="card hero">
+    <div class="hero-top">
+      <span class="badge">가이드라인 · 제품링크 기반</span>
+      <span class="asof" id="asOf">2026-12-01 기준</span>
+    </div>
+    <h1>🤖 유리티지(@youritage) 대시보드</h1>
+    <p class="desc">
+      트랙·플랫폼을 고르고 제품 링크와 가이드라인을 넣으면 유리티지 말투에 맞춘
+      ① Claude Code 커맨드·프롬프트 ② 대본·캐러셀 구성 ③ 캡션·해시태그를 한 번에 만듭니다.
+    </p>
+    <div class="modes" role="tablist" aria-label="모드">
+      <button type="button" class="mode is-on" role="tab" aria-selected="true" data-mode="content">
+        <span class="mode-t">콘텐츠 생성기</span>
+        <span class="mode-s">링크·가이드라인 → 커맨드·대본·캡션</span>
+      </button>
+      <button type="button" class="mode" role="tab" aria-selected="false" data-mode="collab">
+        <span class="mode-t">브랜드 협업</span>
+        <span class="mode-s">브랜드 정보 → 기획 3안 → 대본 → 캡션+점검</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 입력 -->
+  <section class="card form" id="formCard">
+    <div class="field">
+      <div class="label"><span class="num">①</span><span class="label-t">트랙(말투)</span></div>
+      <div class="chips chips--track" role="radiogroup" aria-label="트랙">
+        <button type="button" class="chip chip--track is-on" role="radio" aria-checked="true" data-track="wellness">
+          <span class="chip-emoji">🌿</span>
+          <span class="chip-text"><span class="chip-main">웰니스·기능의학</span><span class="chip-sub">논문·근거 기반 차분한 전문가 톤</span></span>
+        </button>
+        <button type="button" class="chip chip--track" role="radio" aria-checked="false" data-track="gonggu">
+          <span class="chip-emoji">🛒</span>
+          <span class="chip-text"><span class="chip-main">공구·브랜드 리뷰</span><span class="chip-sub">실사용 후기·성분·혜택 강조 구어체</span></span>
+        </button>
+        <button type="button" class="chip chip--track" role="radio" aria-checked="false" data-track="community">
+          <span class="chip-emoji">🤍</span>
+          <span class="chip-text"><span class="chip-main">육아·엄마 커뮤니티</span><span class="chip-sub">따뜻한 공감·일상 톤</span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="label"><span class="num">②</span><span class="label-t">플랫폼</span></div>
+      <div class="chips chips--platform" role="radiogroup" aria-label="플랫폼">
+        <button type="button" class="chip chip--platform is-on" role="radio" aria-checked="true" data-platform="reels">
+          <span class="chip-main">인스타 릴스</span><span class="chip-sub">9:16 · 15~35초</span>
+        </button>
+        <button type="button" class="chip chip--platform" role="radio" aria-checked="false" data-platform="feed">
+          <span class="chip-main">피드 캡션</span><span class="chip-sub">4:5 · 캡션 + 캐러셀 6~10장</span>
+        </button>
+        <button type="button" class="chip chip--platform" role="radio" aria-checked="false" data-platform="shorts">
+          <span class="chip-main">유튜브 쇼츠</span><span class="chip-sub">9:16 · 20~40초</span>
+        </button>
+        <button type="button" class="chip chip--platform" role="radio" aria-checked="false" data-platform="longform">
+          <span class="chip-main">유튜브 롱폼</span><span class="chip-sub">16:9 · 4~12분</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="label"><span class="num">③</span><span class="label-t">제품/참고 링크 + 가이드라인</span></div>
+
+      <div class="examples">
+        <span class="examples-label">예시로 채우기</span>
+        <div class="chips examples-chips" id="exampleChips"></div>
+      </div>
+
+      <label class="sr" for="urlInput">제품/참고 링크 (URL)</label>
+      <div class="input-title">제품/참고 링크 (URL)</div>
+      <input id="urlInput" class="input" type="url" inputmode="url" autocomplete="off" spellcheck="false"
+             placeholder="https://www.oliveyoung.co.kr/…">
+      <div class="hint-line" id="urlHint">비워 두어도 됩니다.</div>
+
+      <div class="input-title">가이드라인 · 메모 (가격·구성·기간·유의사항을 줄바꿈으로)</div>
+      <textarea id="memoInput" class="input textarea" rows="7" spellcheck="false"
+        placeholder="- 가격: 38,000원&#10;- 기간: 12/1~12/7&#10;- 구성: 본품 + 파우치 증정&#10;- 유의: 한정 수량, 무료배송"></textarea>
+    </div>
+
+    <p class="notice">
+      정적 페이지라 링크를 열어 읽지 않습니다. 링크의 도메인·경로 키워드와 붙여넣은 가이드라인 글자만으로 만들고,
+      확인되지 않은 숫자는 문장에 넣지 않습니다.
+    </p>
+
+    <div class="actions">
+      <button type="button" class="btn btn-primary" id="genBtn">커맨드 · 대본 · 캡션 생성</button>
+      <button type="button" class="btn btn-ghost" id="clearBtn">비우기</button>
+    </div>
+    <div class="form-msg" id="formMsg" role="status" aria-live="polite"></div>
+  </section>
+
+  <!-- 결과 -->
+  <section class="card results" id="results" hidden>
+    <div class="results-head">
+      <div>
+        <div class="label-t">생성 결과</div>
+        <div class="results-sub" id="resultsSub">—</div>
+      </div>
+      <button type="button" class="btn btn-mini" id="copyAllBtn">전체 복사</button>
+    </div>
+    <div id="resultList"></div>
+  </section>
+
+  <!-- 최근 작업 이력 -->
+  <section class="card history" id="historyCard">
+    <div class="history-head">
+      <div class="label-t">최근 작업 이력</div>
+      <span class="history-count" id="historyCount"></span>
+    </div>
+    <div id="historyList" class="history-list"></div>
+    <p class="history-note" id="historyNote" hidden></p>
+  </section>
+
+  <!-- 가이드 -->
+  <section class="card guide">
+    <div class="guide-top">
+      <span class="guide-kicker">Claude Code 슬래시 커맨드로 전환</span>
+      <button type="button" class="btn btn-primary btn-sm" id="copyGuideBtn">연결 커맨드 복사</button>
+    </div>
+    <h2>10초 연결 가이드</h2>
+
+    <div class="step">
+      <div class="step-t">① 트랙 커맨드를 부른다</div>
+      <p>Claude Code에서 <code>/youritage-wellness</code> · <code>/youritage-gonggu</code> ·
+         <code>/youritage-community</code> 중 하나를 부르고, 브랜드 협업이면 <code>/collab</code>을 부릅니다.</p>
+    </div>
+    <div class="step">
+      <div class="step-t">② 그 트랙 파일 1개만 로드된다</div>
+      <p>커맨드 본문이 그 트랙 규칙만 담고 있어 세 트랙이 한 번에 섞이지 않습니다.
+         원본은 <code>.claude/commands/{트랙}.md</code> 한 파일씩입니다.</p>
+    </div>
+    <div class="step">
+      <div class="step-t">③ 스토리보드 승인 전에는 드래프트 금지</div>
+      <p>대본·컷 구성을 먼저 받아 보여주고, A/B를 고르거나 “이대로 진행”을 받은 뒤에 캡션을 씁니다.</p>
+    </div>
+    <div class="step">
+      <div class="step-t">④ 트랙이 바뀌면 <code>/clear</code></div>
+      <p>한 세션에 두 트랙을 섞지 않습니다. 트랙을 바꿀 때는 <code>/clear</code>로 앞 대화를 지웁니다.</p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div>유리티지 대시보드 · 정적 페이지 (계정·서버 없음)</div>
+    <div>이력은 <code>data/history.json</code>만 고치면 바로 반영됩니다.</div>
+  </footer>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
