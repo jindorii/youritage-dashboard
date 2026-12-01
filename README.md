@@ -85,5 +85,5 @@ data/account-analysis.json 계정 분석 · 업로드 트래킹 · 벤치마킹 
 
 ## 파일 수정 후 캐시
 
-`index.html`의 `styles.css?v=20261201f` · `app.js?v=20261201f` 뒤 숫자를 바꾸면 아이폰 사파리·브라우저 캐시에
+`index.html`의 `styles.css?v=20261201g` · `app.js?v=20261201g` 뒤 숫자를 바꾸면 아이폰 사파리·브라우저 캐시에
 이전 파일이 남아 있는 문제 없이 바로 반영됩니다. (GitHub Pages가 파일을 10분 정도 캐시합니다)

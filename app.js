@@ -1077,12 +1077,12 @@ function el(tag, cls, text) {
 function secTitle(text) { return el('div', 'ana-sec-t', text); }
 
 function postMetricsLine(m) {
-  if (!m) return '지표 미연결';
+  if (!m) return '미연결';
   const keys = ['views', 'likes', 'saves', 'shares', 'comments'];
   const names = { views: '조회', likes: '좋아요', saves: '저장', shares: '공유', comments: '댓글' };
   const parts = [];
   keys.forEach((k) => { if (m[k] !== null && m[k] !== undefined && m[k] !== '') parts.push(names[k] + ' ' + m[k]); });
-  return parts.length ? parts.join(' · ') : '지표 미연결';
+  return parts.length ? parts.join(' · ') : '미연결';
 }
 
 function renderAnalysis(d) {
@@ -1167,7 +1167,7 @@ function renderAnalysis(d) {
       const badges = el('div', 'post-badges');
       if (p.track) badges.appendChild(el('span', 'pill pill--coral', TRACK_LABEL[p.track] || p.track));
       if (p.platform) badges.appendChild(el('span', 'pill', PLATFORM_LABEL[p.platform] || p.platform));
-      if (p.is_gonggu) badges.appendChild(el('span', 'pill pill--amber', '공구'));
+      if (p.is_gonggu && p.track !== 'gonggu') badges.appendChild(el('span', 'pill pill--amber', '공구글'));
       top.appendChild(badges);
       box.appendChild(top);
       box.appendChild(el('div', 'post-title', p.title || '(제목 없음)'));
