@@ -557,8 +557,9 @@ function buildPlans(a) {
   const price = a.parsed.price || '〔가격 — 가이드라인 확인〕';
   const period = a.parsed.period || '〔기간 — 가이드라인 확인〕';
   const out = [];
+  const isSearchEngine = /(naver\.com|google\.|daum\.net|bing\.com|nate\.com)$/i.test(a.domain || '');
   out.push('[브랜드 협업 · 기획 3안]');
-  out.push('브랜드: ' + (a.domain || '〔브랜드명〕') + ' / 제품: ' + name + ' / 톤: ' + t.tone);
+  out.push('브랜드: ' + (a.domain && !isSearchEngine ? a.domain : '〔브랜드명〕') + ' / 제품: ' + name + ' / 톤: ' + t.tone);
   out.push('조건: ' + price + ' · ' + period);
   out.push('');
   out.push('── A. 실사용 루틴형 (생활 장면 중심)');
