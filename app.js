@@ -529,7 +529,16 @@ function longformScript(a) {
 function shortTitle(a) {
   const t = a.track;
   let base = a.name || a.cat.label;
-  if (base.length > 14) base = base.slice(0, 14).trim();
+  if (base.length > 14) {
+    const words = base.split(/\s+/);
+    let acc = '';
+    for (let i = 0; i < words.length; i++) {
+      const next = acc ? acc + ' ' + words[i] : words[i];
+      if (next.length > 14) break;
+      acc = next;
+    }
+    base = acc || base.slice(0, 12).trim();
+  }
   if (t.key === 'wellness') return base + ', 기준부터 볼게요';
   if (t.key === 'gonggu') return base + ' 한 달 써봤습니다';
   return base + ' 요즘 우리 집 이야기';
