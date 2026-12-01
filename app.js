@@ -1003,6 +1003,38 @@ function initEvents() {
     copyText(text, e.currentTarget);
   });
 
+  // 클로드 연결 복사
+  const copyFromPre = (id, btn) => {
+    const pre = document.getElementById(id);
+    if (pre) copyText(pre.textContent.trim(), btn);
+  };
+  const ccBtn = document.getElementById('copyClaudeCodeBtn');
+  if (ccBtn) ccBtn.addEventListener('click', () => copyFromPre('claudeCodeCmd', ccBtn));
+  const chBtn = document.getElementById('copyClaudeChatBtn');
+  if (chBtn) chBtn.addEventListener('click', () => copyFromPre('claudeChatCmd', chBtn));
+  const allBtn = document.getElementById('copyClaudeAllBtn');
+  if (allBtn) {
+    allBtn.addEventListener('click', () => {
+      const code = document.getElementById('claudeCodeCmd');
+      const chat = document.getElementById('claudeChatCmd');
+      const text = [
+        '유리티지(@youritage) 클로드 연결',
+        '',
+        '1) CLAUDE.md — https://github.com/jindorii/youritage-dashboard/blob/main/CLAUDE.md',
+        '2) 데이터 — https://github.com/jindorii/youritage-dashboard/blob/main/data/account-analysis.json',
+        '',
+        '[Claude Code]',
+        code ? code.textContent.trim() : '',
+        '',
+        '[일반 클로드 채팅]',
+        chat ? chat.textContent.trim() : '',
+        '',
+        '순서: 직전 콘텐츠 비교 리포트 → 기획 3안 → 대본 → 캡션 → 자가점검'
+      ].join('\n');
+      copyText(text, allBtn);
+    });
+  }
+
   // 예시 칩
   const exWrap = $('#exampleChips');
   EXAMPLES.forEach((ex) => {
@@ -1032,6 +1064,343 @@ function initEvents() {
   });
 }
 
+/* ── 계정 분석 · 벤치마킹 · 직전vs이번 ───────── */
+const TRACK_LABEL = { wellness: '🌿 웰니스', gonggu: '🛒 공구', community: '🤍 커뮤니티' };
+const PLATFORM_LABEL = { reels: '릴스', feed: '피드', shorts: '쇼츠', longform: '롱폼' };
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null && text !== '') n.textContent = String(text);
+  return n;
+}
+function secTitle(text) { return el('div', 'ana-sec-t', text); }
+
+function postMetricsLine(m) {
+  if (!m) return '지표 미연결';
+  const keys = ['views', 'likes', 'saves', 'shares', 'comments'];
+  const names = { views: '조회', likes: '좋아요', saves: '저장', shares: '공유', comments: '댓글' };
+  const parts = [];
+  keys.forEach((k) => { if (m[k] !== null && m[k] !== undefined && m[k] !== '') parts.push(names[k] + ' ' + m[k]); });
+  return parts.length ? parts.join(' · ') : '지표 미연결';
+}
+
+function renderAnalysis(d) {
+  const body = $('#anaBody');
+  body.innerHTML = '';
+  const a = (d && d.account) || null;
+  if (!a) {
+    body.appendChild(el('p', 'ana-note', '계정 분석 데이터가 아직 없어요. data/account-analysis.json의 account 항목을 채워 주세요.'));
+    return;
+  }
+  if (d.updated) $('#anaAsOf').textContent = fmtDate(d.updated) + ' 기준';
+
+  if (a.positioning_one_line) body.appendChild(el('p', 'ana-quote', '“' + a.positioning_one_line + '”'));
+  if (a.positioning) body.appendChild(el('p', 'ana-pos', a.positioning));
+  if (a.scale_note) body.appendChild(el('p', 'ana-note', a.scale_note));
+
+  if (Array.isArray(a.target) && a.target.length) {
+    const sec = el('div', 'ana-sec');
+    sec.appendChild(secTitle('핵심 타깃'));
+    const row = el('div', 'pill-row');
+    a.target.forEach((t) => {
+      const p = el('span', 'pill', t.label);
+      if (t.note) p.title = t.note;
+      row.appendChild(p);
+    });
+    sec.appendChild(row);
+    body.appendChild(sec);
+  }
+
+  if (Array.isArray(a.axes) && a.axes.length) {
+    const sec = el('div', 'ana-sec');
+    sec.appendChild(secTitle('3대 콘텐츠 축'));
+    const list = el('div', 'axis-list');
+    a.axes.forEach((ax) => {
+      const item = el('div', 'axis');
+      item.appendChild(el('span', 'axis-emoji', ax.emoji || '·'));
+      const main = el('div', 'axis-main');
+      main.appendChild(el('div', 'axis-t', ax.label + (ax.share_note ? ' — ' + ax.share_note : '')));
+      if (ax.how) main.appendChild(el('div', 'axis-how', ax.how));
+      if (ax.kpi) main.appendChild(el('div', 'axis-kpi', '보는 지표: ' + ax.kpi));
+      item.appendChild(main);
+      list.appendChild(item);
+    });
+    sec.appendChild(list);
+    body.appendChild(sec);
+  }
+
+  if (Array.isArray(a.strengths) && a.strengths.length) {
+    const sec = el('div', 'ana-sec');
+    sec.appendChild(secTitle('강점'));
+    const ul = el('ul', 'tick-list');
+    a.strengths.forEach((s) => ul.appendChild(el('li', '', s)));
+    sec.appendChild(ul);
+    body.appendChild(sec);
+  }
+
+  if (Array.isArray(a.improvements) && a.improvements.length) {
+    const sec = el('div', 'ana-sec');
+    sec.appendChild(secTitle('개선 포인트 → 이번 콘텐츠 규칙'));
+    const list = el('div', 'fix-list');
+    a.improvements.forEach((im) => {
+      const box = el('div', 'fix');
+      box.appendChild(el('div', 'fix-t', im.label));
+      if (im.issue) box.appendChild(el('div', 'fix-i', '지금: ' + im.issue));
+      if (im.fix) box.appendChild(el('div', 'fix-f', '바꿀 것: ' + im.fix));
+      list.appendChild(box);
+    });
+    sec.appendChild(list);
+    body.appendChild(sec);
+  }
+
+  const posts = Array.isArray(d.tracked_posts) ? d.tracked_posts.slice() : [];
+  if (posts.length) {
+    posts.sort((x, y) => String(y.date).localeCompare(String(x.date)));
+    const sec = el('div', 'ana-sec');
+    sec.appendChild(secTitle('트래킹된 업로드 (' + posts.length + '건)'));
+    const list = el('div', 'post-list');
+    posts.forEach((p) => {
+      const box = el('div', 'post');
+      const top = el('div', 'post-top');
+      top.appendChild(el('span', 'post-date', fmtDate(p.date)));
+      const badges = el('div', 'post-badges');
+      if (p.track) badges.appendChild(el('span', 'pill pill--coral', TRACK_LABEL[p.track] || p.track));
+      if (p.platform) badges.appendChild(el('span', 'pill', PLATFORM_LABEL[p.platform] || p.platform));
+      if (p.is_gonggu) badges.appendChild(el('span', 'pill pill--amber', '공구'));
+      top.appendChild(badges);
+      box.appendChild(top);
+      box.appendChild(el('div', 'post-title', p.title || '(제목 없음)'));
+
+      const hookLine = el('p', 'post-line');
+      hookLine.appendChild(el('b', '', '훅 '));
+      hookLine.appendChild(document.createTextNode('· ' + (p.hook || '기록 없음')));
+      box.appendChild(hookLine);
+
+      if (p.structure) {
+        const l = el('p', 'post-line');
+        l.appendChild(el('b', '', '구성 '));
+        l.appendChild(document.createTextNode('· ' + p.structure));
+        box.appendChild(l);
+      }
+      if (p.cta) {
+        const l = el('p', 'post-line');
+        l.appendChild(el('b', '', 'CTA '));
+        l.appendChild(document.createTextNode('· ' + p.cta));
+        box.appendChild(l);
+      }
+      const ml = el('p', 'post-line');
+      ml.appendChild(el('b', '', '지표 '));
+      ml.appendChild(document.createTextNode('· ' + postMetricsLine(p.metrics)));
+      box.appendChild(ml);
+      if (p.status) box.appendChild(el('p', 'post-line', '상태 · ' + p.status));
+      if (p.learning) box.appendChild(el('div', 'post-learning', '남긴 것 · ' + p.learning));
+      list.appendChild(box);
+    });
+    sec.appendChild(list);
+    sec.appendChild(el('p', 'ana-note', '업로드할 때마다 도리가 이 파일에 한 건씩 추가합니다. 인스타 지표를 연결하면 조회·저장·전환도 같이 쌓입니다.'));
+    body.appendChild(sec);
+  }
+}
+
+function renderBenchmarks(bm) {
+  const body = $('#bmBody');
+  body.innerHTML = '';
+  if (!bm) {
+    body.appendChild(el('p', 'ana-note', '벤치마킹 데이터가 아직 없어요.'));
+    return;
+  }
+  if (bm.updated) $('#bmAsOf').textContent = fmtDate(bm.updated) + ' 기준';
+  if (bm.summary) body.appendChild(el('p', 'bm-summary', bm.summary));
+
+  const sync = bm.sheet_sync || {};
+  const syncRow = el('div', 'pill-row');
+  syncRow.appendChild(el('span', 'pill ' + (sync.connected ? 'pill--green' : 'pill--amber'), sync.connected ? '구글 시트 연결됨' : '구글 시트 미연결'));
+  syncRow.appendChild(el('span', 'pill', sync.connected ? '시트 원본 자동 반영' : 'data/account-analysis.json이 원본'));
+  body.appendChild(syncRow);
+  if (sync.note) body.appendChild(el('p', 'ana-note', sync.note));
+
+  if (Array.isArray(bm.accounts) && bm.accounts.length) {
+    const sec = el('div', 'ana-sec');
+    sec.appendChild(secTitle('레퍼런스 계정 (' + bm.accounts.length + '개 · 유형만 표기)'));
+    const list = el('div', 'bm-list');
+    bm.accounts.forEach((b) => {
+      const box = el('div', 'bm');
+      const top = el('div', 'bm-top');
+      const left = el('div');
+      left.appendChild(el('div', 'bm-label', b.label || '레퍼런스'));
+      if (b.scale) left.appendChild(el('div', 'bm-scale', b.scale));
+      top.appendChild(left);
+      if (b.id) top.appendChild(el('span', 'bm-id', b.id));
+      box.appendChild(top);
+      if (b.why) box.appendChild(el('p', 'bm-why', b.why));
+
+      const grid = el('div', 'bm-grid');
+      const rows = [];
+      if (Array.isArray(b.hooks) && b.hooks.length) rows.push(['훅', b.hooks.join(' / ')]);
+      if (b.format) rows.push(['포맷', b.format]);
+      if (b.conversion) rows.push(['전환', b.conversion]);
+      rows.forEach((pair) => {
+        const r = el('div', 'bm-row');
+        r.appendChild(el('span', 'bm-k', pair[0]));
+        r.appendChild(el('span', 'bm-v', pair[1]));
+        grid.appendChild(r);
+      });
+      if (grid.childNodes.length) box.appendChild(grid);
+
+      if (b.apply) {
+        const ap = el('div', 'bm-apply');
+        ap.appendChild(el('b', '', '유리티지 적용'));
+        ap.appendChild(document.createTextNode(b.apply));
+        box.appendChild(ap);
+      }
+      if (b.avoid) {
+        const av = el('div', 'bm-avoid');
+        av.appendChild(el('b', '', '주의 '));
+        av.appendChild(document.createTextNode(b.avoid));
+        box.appendChild(av);
+      }
+      list.appendChild(box);
+    });
+    sec.appendChild(list);
+    body.appendChild(sec);
+  }
+
+  if (Array.isArray(bm.patterns) && bm.patterns.length) {
+    const sec = el('div', 'ana-sec');
+    sec.appendChild(secTitle('반복되는 패턴 → 적용'));
+    const list = el('div', 'pat-list');
+    bm.patterns.forEach((p) => {
+      const box = el('div', 'pat');
+      box.appendChild(el('div', 'pat-t', p.label || '패턴'));
+      if (p.observation) box.appendChild(el('div', 'pat-o', '관찰 · ' + p.observation));
+      if (p.apply) box.appendChild(el('div', 'pat-a', p.apply));
+      list.appendChild(box);
+    });
+    sec.appendChild(list);
+    body.appendChild(sec);
+  }
+
+  if (bm.by_track && typeof bm.by_track === 'object') {
+    const sec = el('div', 'ana-sec');
+    sec.appendChild(secTitle('트랙별 적용 전략'));
+    const rows = el('div', 'track-rows');
+    ['wellness', 'gonggu', 'community'].forEach((k) => {
+      if (!bm.by_track[k]) return;
+      const r = el('div', 'track-row');
+      r.appendChild(el('b', '', TRACK_LABEL[k] || k));
+      r.appendChild(el('span', '', bm.by_track[k]));
+      rows.appendChild(r);
+    });
+    sec.appendChild(rows);
+    body.appendChild(sec);
+  }
+
+  if (bm.source) body.appendChild(el('p', 'ana-note', bm.source));
+  if (Array.isArray(bm.to_check) && bm.to_check.length) {
+    const sec = el('div', 'ana-sec');
+    sec.appendChild(secTitle('다음에 할 일'));
+    const ul = el('ul', 'tick-list');
+    bm.to_check.forEach((t) => ul.appendChild(el('li', '', t)));
+    sec.appendChild(ul);
+    body.appendChild(sec);
+  }
+}
+
+function renderBeforeAfter(ba) {
+  const body = $('#baBody');
+  body.innerHTML = '';
+  if (!ba || !Array.isArray(ba.items) || !ba.items.length) {
+    body.appendChild(el('p', 'ana-note', '비교 데이터가 아직 없어요.'));
+    return;
+  }
+  if (ba.updated) $('#baAsOf').textContent = fmtDate(ba.updated) + ' 기준';
+
+  const flow = el('div', 'ba-flow');
+  const prev = el('div', 'ba-node');
+  prev.appendChild(el('div', 'ba-node-t', (ba.prev && ba.prev.label) || '직전 콘텐츠'));
+  prev.appendChild(el('div', 'ba-node-v', (ba.prev && ba.prev.ref) || '기록 없음'));
+  if (ba.prev && ba.prev.note) prev.appendChild(el('div', 'ba-node-n', ba.prev.note));
+  flow.appendChild(prev);
+  flow.appendChild(el('div', 'ba-arrow', '→'));
+  const next = el('div', 'ba-node is-next');
+  next.appendChild(el('div', 'ba-node-t', (ba.next && ba.next.label) || '이번 콘텐츠'));
+  next.appendChild(el('div', 'ba-node-v', (ba.next && ba.next.ref) || '설계 중'));
+  if (ba.next && ba.next.note) next.appendChild(el('div', 'ba-node-n', ba.next.note));
+  flow.appendChild(next);
+  body.appendChild(flow);
+
+  const list = el('div', 'ba-items');
+  ba.items.forEach((it) => {
+    const pv = Number(it.prev) || 0;
+    const nx = Number(it.next) || 0;
+    const diff = nx - pv;
+    const box = el('div', 'ba-item');
+    const top = el('div', 'ba-item-top');
+    top.appendChild(el('div', 'ba-label', it.label || ''));
+    top.appendChild(el('span', 'ba-delta' + (diff === 0 ? ' is-flat' : ''), (diff > 0 ? '+' : '') + diff));
+    box.appendChild(top);
+
+    const bars = el('div', 'ba-bars');
+    [['직전', pv, false], ['이번', nx, true]].forEach((pair) => {
+      const tag = pair[0], v = pair[1], isNext = pair[2];
+      const row = el('div', 'ba-bar-row');
+      row.appendChild(el('span', 'ba-tag' + (isNext ? ' is-next' : ''), tag));
+      const track = el('div', 'ba-track');
+      const fill = el('div', 'ba-fill' + (isNext ? ' is-next' : ''));
+      fill.style.width = Math.max(6, Math.min(100, (v / 5) * 100)) + '%';
+      track.appendChild(fill);
+      row.appendChild(track);
+      row.appendChild(el('span', 'ba-num' + (isNext ? ' is-next' : ''), String(v)));
+      bars.appendChild(row);
+    });
+    box.appendChild(bars);
+
+    const notes = el('div', 'ba-notes');
+    if (it.prev_note) {
+      const n = el('div', 'ba-note');
+      n.appendChild(el('b', '', '직전 · '));
+      n.appendChild(document.createTextNode(it.prev_note));
+      notes.appendChild(n);
+    }
+    if (it.next_note) {
+      const n = el('div', 'ba-note');
+      n.appendChild(el('b', '', '이번 · '));
+      n.appendChild(document.createTextNode(it.next_note));
+      notes.appendChild(n);
+    }
+    if (notes.childNodes.length) box.appendChild(notes);
+    list.appendChild(box);
+  });
+  body.appendChild(list);
+  if (ba.basis) body.appendChild(el('p', 'ana-note', ba.basis));
+}
+
+function loadAnalysis() {
+  const fail = (label, id) => {
+    const body = $('#' + id);
+    if (!body) return;
+    body.innerHTML = '';
+    body.appendChild(el('p', 'ana-note', label + ' 데이터를 불러오지 못했어요. 저장소의 data/account-analysis.json을 확인해 주세요.'));
+  };
+  if (typeof fetch !== 'function') {
+    fail('계정 분석', 'anaBody');
+    return;
+  }
+  fetch('data/account-analysis.json', { cache: 'no-store' })
+    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then((d) => {
+      renderAnalysis(d);
+      renderBenchmarks(d.benchmarks);
+      renderBeforeAfter(d.before_after);
+    })
+    .catch(() => {
+      fail('계정 분석', 'anaBody');
+      fail('벤치마킹', 'bmBody');
+      fail('직전 vs 이번 비교', 'baBody');
+    });
+}
+
 /* ── 이력 로드 ─────────────────────────────────── */
 function loadHistory() {
   const done = (data, fallback) => renderHistory(data, fallback);
@@ -1052,6 +1421,7 @@ function loadHistory() {
   setPlatform('reels');
   initEvents();
   loadHistory();
+  loadAnalysis();
   const asof = $('#asOf');
   if (asof && !asof.textContent) asof.textContent = todayKST() + ' 기준';
 })();
