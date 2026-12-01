@@ -250,6 +250,8 @@ h1,h2{margin:0;letter-spacing:-.02em}
   background:var(--coral-soft);
   border-color:#F6D8CD;
   border-radius:10px;
+  white-space:nowrap;
+  flex:none;
 }
 .btn.is-done{background:#2F8F5B;border-color:#2F8F5B;color:#fff}
 
@@ -276,7 +278,7 @@ h1,h2{margin:0;letter-spacing:-.02em}
   border-bottom:1px solid var(--line-2);
 }
 .out-title{display:flex;flex-direction:column;gap:1px;min-width:0}
-.out-label{font-size:13.8px;font-weight:800;color:var(--coral-text);letter-spacing:-.01em}
+.out-label{font-size:13.8px;font-weight:800;color:var(--coral-text);letter-spacing:-.01em;word-break:keep-all}
 .out-sub{font-size:11.8px;color:var(--muted)}
 .out-body{
   margin:0;
