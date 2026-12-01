@@ -36,7 +36,7 @@ const TRACKS = {
       '공구 끝나기 전에 꼭 비교해 볼 것 세 가지',
       '한 달 써보고 남은 솔직한 후기만 말할게요'
     ],
-    tags: ['공동구매', '공구', '브랜드커넥트', '실사용후기', '내돈내산리뷰'],
+    tags: ['공동구매', '공구', '브랜드커넥트', '실사용후기', '솔직리뷰'],
     evidenceLine: '성분·사용감을 짧게 끊어서',
     cta: '공구 기간과 링크는 프로필에 걸어 둘게요. 궁금한 건 댓글로 물어봐 주세요.',
     disclaimer: '제품을 제공받아 작성한 후기이고, 느낀 점은 제 기준에서 정리했습니다.'
@@ -238,14 +238,21 @@ const URL_STOP = new Set([
 function urlKeywords(url) {
   const out = { domain: '', words: [] };
   if (!url) return out;
-  let u;
-  try { u = new URL(url.match(/^[a-z]+:\/\//i) ? url : 'https://' + url); }
-  catch (e) { return out; }
-  out.domain = u.hostname.replace(/^www\./, '');
+  const raw = String(url).trim();
+  let host = '', pathname = '', search = '';
+  try {
+    const u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : 'https://' + raw);
+    host = u.hostname; pathname = u.pathname; search = u.search;
+  } catch (e) {
+    const m = raw.match(/^(?:[a-z]+:\/\/)?([^\/?#\s]+)([^?#]*)(?:\?([^#]*))?/i);
+    if (!m) return out;
+    host = m[1] || ''; pathname = m[2] || ''; search = m[3] ? '?' + m[3] : '';
+  }
+  out.domain = host.replace(/^www\./, '');
   const seen = new Set();
-  const push = (raw) => {
-    if (!raw) return;
-    String(raw).split(/[\/\+\s,|·]+/).forEach((tok) => {
+  const push = (value) => {
+    if (!value) return;
+    String(value).split(/[\/\+\s,|·.]+/).forEach((tok) => {
       const w = tok.replace(/[-_]+/g, ' ').trim();
       if (!w || w.length < 2) return;
       if (!/[가-힣a-zA-Z]/.test(w)) return;
@@ -255,13 +262,20 @@ function urlKeywords(url) {
       out.words.push(w);
     });
   };
-  try {
-    const q = u.searchParams;
-    ['query', 'keyword', 'q', 'search_query', 'k', 'searchword'].forEach((k) => {
-      if (q.get(k)) push(decodeURIComponent(q.get(k)));
-    });
-  } catch (e) { /* ignore */ }
-  u.pathname.split('/').filter(Boolean).forEach((seg) => {
+  // 쿼리 (검색 URL·제휴 링크)
+  const params = {};
+  String(search).replace(/^\?/, '').split('&').forEach((pair) => {
+    const i = pair.indexOf('=');
+    if (i <= 0) return;
+    try {
+      const k = decodeURIComponent(pair.slice(0, i));
+      params[k] = decodeURIComponent(pair.slice(i + 1).replace(/\+/g, ' '));
+    } catch (e) { /* ignore */ }
+  });
+  ['query', 'keyword', 'q', 'search_query', 'k', 'searchword'].forEach((key) => {
+    if (params[key]) push(params[key]);
+  });
+  String(pathname).split('/').filter(Boolean).forEach((seg) => {
     let dec = seg;
     try { dec = decodeURIComponent(seg); } catch (e) { /* ignore */ }
     push(dec);
@@ -272,21 +286,29 @@ function urlKeywords(url) {
 function parseMemo(raw) {
   const lines = String(raw || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
   const res = { price: '', period: '', items: [], benefits: [], cautions: [], facts: [], lines };
+  const unknown = /(미정|없음|없다|확정 전|협의 전|추후|미수령|아직)/;
   lines.forEach((line) => {
     const bare = line.replace(/^[-•*·]\s*/, '');
+    // 내부 지시문·"미정" 줄은 상품 정보가 아니므로 캡션으로 옮기지 않는다
+    const isMeta = /(캡션|문구에|문장에|비워 ?둔다|쓰지 않는다|넣지 않는다)/.test(bare);
+    const isPending = /(미정|미수령|확정 전|협의 전|아직 없음)/.test(bare) && !/\d[\d,]{2,}\s*원/.test(bare);
+    const collect = !isMeta && !isPending;
     if (!res.price) {
-      const m = bare.match(/(\d[\d,]{2,})\s*원/);
-      if (m && /(가격|판매가|정가|진행가|금액|원)/.test(bare)) res.price = m[0];
+      const m = bare.match(/(\d[\d,]{2,}\s*[~\-–]\s*\d[\d,]{2,}\s*원)/) || bare.match(/(\d[\d,]{2,}\s*원)/);
+      if (m && /(가격|판매가|정가|진행가|금액|원)/.test(bare) && !unknown.test(m[0])) res.price = m[0].replace(/\s+/g, '');
     }
     if (!res.period && /(기간|까지|부터|~\s*\d|\d{1,2}\s*\/\s*\d{1,2})/.test(bare)) {
       const m = bare.match(/\d{1,2}\s*\/\s*\d{1,2}\s*[~\-–]\s*\d{1,2}\s*\/\s*\d{1,2}/) ||
                 bare.match(/\d{1,2}월\s*\d{1,2}일\s*[~\-–]\s*\d{1,2}월\s*\d{1,2}일/);
-      if (m) res.period = m[0];
-      else if (/기간\s*[:：]/.test(bare)) res.period = bare.split(/[:：]/).slice(1).join(':').trim();
+      if (m) res.period = m[0].replace(/\s+/g, '');
+      else if (/기간\s*[:：]/.test(bare)) {
+        const v = bare.split(/[:：]/).slice(1).join(':').trim();
+        if (v && !unknown.test(v)) res.period = v;
+      }
     }
-    if (/(구성|포함|증정|세트)/.test(bare)) res.items.push(bare.replace(/^[-•*·]\s*/, ''));
-    if (/(혜택|쿠폰|할인|무료배송|적립|사은품)/.test(bare)) res.benefits.push(bare);
-    if (/(유의|주의|금지|불가|한정|환불|교환|제외)/.test(bare)) res.cautions.push(bare);
+    if (/(구성|포함|증정|세트)/.test(bare) && collect) res.items.push(stripLabel(bare));
+    if (/(혜택|쿠폰|할인|무료배송|적립|사은품)/.test(bare) && collect) res.benefits.push(stripLabel(bare));
+    if (/(유의|주의|금지|불가|한정|환불|교환|제외)/.test(bare) && collect) res.cautions.push(stripLabel(bare));
     if (/(참고|리뷰|평점|제안|운영|근거|형식|주제|캠페인|상태|수수료)/.test(bare)) res.facts.push(bare);
   });
   return res;
@@ -294,18 +316,23 @@ function parseMemo(raw) {
 
 function guessProduct(url, memo, parsed) {
   const kw = urlKeywords(url);
-  const fromUrl = kw.words.slice(0, 3).join(' ');
+  const tidy = (s) => {
+    let v = String(s || '').split(/\s[·/|]\s|\s\(/)[0].trim();
+    if (v.length > 28) v = v.slice(0, 28).trim();
+    return v;
+  };
+  const fromUrl = tidy(kw.words.slice(0, 3).join(' '));
   if (fromUrl && fromUrl.length >= 2) {
-    return { name: fromUrl.slice(0, 40), source: 'url', domain: kw.domain, words: kw.words };
+    return { name: fromUrl, source: 'url', domain: kw.domain, words: kw.words };
   }
   // 메모에서 「」 또는 제품/캠페인 줄
   const src = String(memo || '');
   const quoted = src.match(/[「『"“]([^」』"”]{2,40})[」』"”]/);
-  if (quoted) return { name: quoted[1].trim(), source: 'memo', domain: kw.domain, words: kw.words };
+  if (quoted) return { name: tidy(quoted[1]), source: 'memo', domain: kw.domain, words: kw.words };
   const line = (parsed.lines || []).find((l) => /(제품|캠페인|주제|제안)/.test(l));
   if (line) {
     const after = line.split(/[:：]/).slice(1).join(':').trim().replace(/^[「『"]|[」』"]$/g, '');
-    if (after) return { name: after.slice(0, 40), source: 'memo', domain: kw.domain, words: kw.words };
+    if (after) return { name: tidy(after), source: 'memo', domain: kw.domain, words: kw.words };
   }
   return { name: '', source: 'none', domain: kw.domain, words: kw.words };
 }
@@ -340,12 +367,14 @@ function seedOf(a) { return a.name || a.cat.label + '|' + a.track.key + '|' + a.
 
 function videoScript(a) {
   const t = a.track, cat = a.cat, seed = seedOf(a);
+  const isProduct = !!(a.parsed.price || a.parsed.items.length || a.parsed.benefits.length || a.domain);
   const p = a.platform.key === 'shorts'
     ? { a: '0–5초', b: '5–12초', c: '12–26초', d: '26–32초', e: '32–40초', total: '20~40초' }
     : { a: '0–3초', b: '3–9초', c: '9–18초', d: '18–27초', e: '27–35초', total: '15~35초' };
   const hook = hookFor(a);
   const hook2 = t.hooks[(hash(seed) + 1) % t.hooks.length];
   const name = a.name || '〔제품명〕';
+  const prop = isProduct ? '손에 ' + name : '손에 〔소품〕';
   const lines = [];
 
   lines.push('[구성 요약]');
@@ -355,7 +384,7 @@ function videoScript(a) {
   lines.push('');
 
   lines.push('[' + p.a + '] 훅 — 스크롤을 붙잡는 한 문장');
-  lines.push('· 화면: 얼굴 클로즈업 → 손에 ' + name + ' (배경은 창가 자연광)');
+  lines.push('· 화면: 얼굴 클로즈업 → ' + prop + ' (배경은 창가 자연광)');
   lines.push('· 자막: "' + hook + '"');
   lines.push('· 나레이션: "' + hook2 + '"');
   lines.push('');
@@ -368,8 +397,10 @@ function videoScript(a) {
   lines.push('· 나레이션: 1문장. 숫자·수치 없이 상황만.');
   lines.push('');
 
-  lines.push('[' + p.c + '] 근거·제품 — ' + cat.label);
-  lines.push('· 화면: 제품 클로즈업 → 라벨/성분 표기 3초 → 손에 올려 보이는 컷');
+  lines.push('[' + p.c + '] ' + (isProduct ? '근거·제품 — ' + cat.label : '근거·원리 — ' + cat.label));
+  lines.push('· 화면: ' + (isProduct
+    ? '제품 클로즈업 → 라벨/성분 표기 3초 → 손에 올려 보이는 컷'
+    : '인서트 화면(키워드 자막) → 손 제스처로 3가지 짚기'));
   lines.push('· 자막: "' + cat.point + '"');
   lines.push('· 나레이션: ' + (t.key === 'wellness'
     ? '"근거가 말하는 범위까지만 말씀드릴게요." 이후 〔논문·강의 출처〕를 화면 하단에 작게.'
@@ -377,19 +408,19 @@ function videoScript(a) {
       ? '"제가 확인한 건 ' + cat.proof + ' 정도예요." (확인 안 한 건 말하지 않기)'
       : '"저는 이렇게 쓰고 있어요."'));
   if (a.parsed.items.length) {
-    lines.push('· 자막 보조: ' + a.parsed.items[0].replace(/^[-•*·]\s*/, ''));
+    lines.push('· 자막 보조: ' + a.parsed.items[0]);
   }
   lines.push('');
 
-  lines.push('[' + p.d + '] 사용 장면 3컷 — 같은 동작을 각도만 바꿔');
+  lines.push('[' + p.d + '] ' + (isProduct ? '사용 장면 3컷' : '생활 적용 3컷') + ' — 같은 동작을 각도만 바꿔');
   lines.push('· 컷1: ' + cat.scene);
-  lines.push('· 컷2: 손 동작 클로즈업 (제형·질감이 보이게)');
+  lines.push('· 컷2: ' + (isProduct ? '손 동작 클로즈업 (제형·질감이 보이게)' : '손·노트 클로즈업 (체크리스트 쓰는 손)'));
   lines.push('· 컷3: 아이/가족 또는 아침 책상 등 생활 맥락 컷');
   lines.push('· 자막: ' + (t.key === 'gonggu' ? '가격·기간은 마지막 컷에서 한 번만' : '문장 없이 소리·질감만'));
   lines.push('');
 
   lines.push('[' + p.e + '] CTA + 고지');
-  lines.push('· 화면: 정면, 제품 들고 3초 유지');
+  lines.push('· 화면: 정면, ' + (isProduct ? '제품 들고' : '두 손 모으고') + ' 3초 유지');
   lines.push('· 자막: "' + t.cta + '"');
   lines.push('· 고지: ' + (a.mode === 'collab' || t.key === 'gonggu'
     ? '"브랜드커넥트를 통해 제품을 제공받았습니다" — 화면 하단 고정 2초'
@@ -405,6 +436,7 @@ function videoScript(a) {
 function carouselScript(a) {
   const t = a.track, cat = a.cat;
   const name = a.name || '〔제품명〕';
+  const isProduct = !!(a.parsed.price || a.parsed.items.length || a.parsed.benefits.length || a.domain);
   const many = (a.parsed.items.length + a.parsed.facts.length + a.parsed.benefits.length) >= 3;
   const slides = [];
   slides.push({ t: '표지', b: '한 줄 제목 + 사진 1장 (배경 위 글자, 8~12자)\n제목안: "' + shortTitle(a) + '"' });
@@ -415,19 +447,28 @@ function carouselScript(a) {
   slides.push({ t: '4장 · 근거/원리', b: t.key === 'wellness'
     ? '왜 그런지 1컷. 출처는 하단 작게 〔논문·강의명〕'
     : '성분·원료 표 한 컷 (확인된 것만)' });
-  slides.push({ t: '5장 · 제품 소개', b: name + ' — 무슨 제품인지 1문장 + 정면 컷' });
-  slides.push({ t: '6장 · 사용법/장면', b: cat.scene + ' 사진 2장 (전/후 아님, 과정 컷)' });
-  if (many) {
-    slides.push({ t: '7장 · 조건 정리', b: (a.parsed.price ? '가격 ' + a.parsed.price : '가격 〔가이드라인 확인〕') +
-      ' · ' + (a.parsed.period ? '기간 ' + a.parsed.period : '기간 〔가이드라인 확인〕') +
-      (a.parsed.items.length ? '\n' + a.parsed.items.slice(0, 2).join('\n') : '') });
+  if (isProduct) {
+    slides.push({ t: '5장 · 제품 소개', b: name + ' — 무슨 제품인지 1문장 + 정면 컷' });
   } else {
-    slides.push({ t: '7장 · 짧은 후기', b: '내가 느낀 점 2줄 (주관 경험으로) — 확인 안 한 효능 금지' });
+    slides.push({ t: '5장 · 핵심 정리', b: name + ' — 세 문장으로 요약 (① 원인 ② 원리 ③ 오늘 할 일)' });
   }
-  slides.push({ t: (many ? '8' : '7') + '장 · 주의/안내', b: a.parsed.cautions.length
-    ? a.parsed.cautions.slice(0, 2).join('\n')
-    : '대상·보관·섭취 주의사항 중 확인된 것만 1줄' });
-  slides.push({ t: (many ? '9' : '8') + '장 · CTA', b: '"' + t.cta + '"\n고지: ' + (a.mode === 'collab' || t.key === 'gonggu'
+  slides.push({ t: '6장 · 사용법/장면', b: cat.scene + ' 사진 2장 (전/후 아님, 과정 컷)' });
+  if (isProduct) {
+    if (many) {
+      slides.push({ t: '7장 · 조건 정리', b: (a.parsed.price ? '가경 ' + a.parsed.price : '가경 〔가이드라인 확인〕') +
+        ' · ' + (a.parsed.period ? '기간 ' + a.parsed.period : '기간 〔가이드라인 확인〕') +
+        (a.parsed.items.length ? '\n' + a.parsed.items.slice(0, 2).join('\n') : '') });
+    } else {
+      slides.push({ t: '7장 · 짧은 후기', b: '내가 느낀 점 2줄 (주관 경험으로) — 확인 안 한 효능 금지' });
+    }
+    slides.push({ t: (many ? '8' : '7') + '장 · 주의/안내', b: a.parsed.cautions.length
+      ? a.parsed.cautions.slice(0, 2).join('\n')
+      : '대상·보관·섭취 주의사항 중 확인된 것만 1줄' });
+  } else {
+    slides.push({ t: '7장 · 흔한 오해', b: '많이들 반대로 아는 것 1가지 + 정정 한 문장 (근거 있는 것만)' });
+    slides.push({ t: '8장 · 오늘 할 일', b: '5분 안에 할 수 있는 행동 1개 (돈 안 드는 것 먼저)' });
+  }
+  slides.push({ t: (isProduct ? (many ? '9' : '8') : '9') + '장 · CTA', b: '"' + t.cta + '"\n고지: ' + (a.mode === 'collab' || t.key === 'gonggu'
     ? '브랜드커넥트로 제품을 제공받아 작성' : t.disclaimer) });
 
   const out = [];
@@ -461,7 +502,7 @@ function longformScript(a) {
   out.push('· 자기소개 1줄: 유리티지 / 간호사·보건통계 전공, 기능의학 공부 중 (사실만)');
   out.push('');
   out.push('[01:00–02:30] 문제 정의 · 왜 지금 이 주제인가');
-  out.push('· ' + cat.scene + ' 장면에서 출발');
+  out.push('· 오늘의 장면: ' + cat.scene);
   out.push('');
   out.push('[02:30–05:00] 본론 1 · 원리와 근거');
   out.push('· ' + (t.key === 'wellness' ? '근거 2~3개를 순서대로. 각 근거마다 "무엇을 말하고 무엇은 말하지 않는지"' : '성분·원료·구성 설명 (확인된 자료만)'));
@@ -487,7 +528,8 @@ function longformScript(a) {
 
 function shortTitle(a) {
   const t = a.track;
-  const base = a.name ? a.name.split(' ').slice(0, 2).join(' ') : a.cat.label;
+  let base = a.name || a.cat.label;
+  if (base.length > 14) base = base.slice(0, 14).trim();
   if (t.key === 'wellness') return base + ', 기준부터 볼게요';
   if (t.key === 'gonggu') return base + ' 한 달 써봤습니다';
   return base + ' 요즘 우리 집 이야기';
@@ -577,9 +619,9 @@ function buildCaption(a) {
     out.push('');
     out.push('✔ 가격: ' + (p.price || '〔가격 — 가이드라인 확인 후 기입〕'));
     out.push('✔ 기간: ' + (p.period || '〔기간 — 가이드라인 확인 후 기입〕'));
-    out.push('✔ 구성: ' + (p.items.length ? p.items.slice(0, 2).map(stripBullet).join(' / ') : '〔구성 — 가이드라인 확인〕'));
-    if (p.benefits.length) out.push('✔ 혜택: ' + p.benefits.slice(0, 2).map(stripBullet).join(' / '));
-    if (p.cautions.length) out.push('✔ 유의: ' + p.cautions.slice(0, 2).map(stripBullet).join(' / '));
+    out.push('✔ 구성: ' + (p.items.length ? p.items.slice(0, 2).join(' / ') : '〔구성 — 가이드라인 확인〕'));
+    if (p.benefits.length) out.push('✔ 혜택: ' + p.benefits.slice(0, 2).join(' / '));
+    if (p.cautions.length) out.push('✔ 유의: ' + p.cautions.slice(0, 2).join(' / '));
     out.push('');
     out.push(t.cta);
     out.push('');
@@ -588,10 +630,15 @@ function buildCaption(a) {
   } else {
     out.push(hook);
     out.push('');
-    out.push('요즘 우리 집 아침은 이래요. 정신없이 시작해서 ' + cat.scene + ' 겨우 하는데,');
-    out.push('그 한 번이 하루 기분을 바꾸더라고요.');
+    if (cat.id === 'generic') {
+      out.push('요즘 우리 집 아침은 이래요. 정신없이 시작해서 한 번 챙기는 것도 일이더라고요.');
+      out.push('그 한 번이 하루 기분을 바꾸더라고요.');
+    } else {
+      out.push('요즘 우리 집은 이래요. ' + cat.scene + ', 겨우 하는데');
+      out.push('그 한 번이 하루 기분을 바꾸더라고요.');
+    }
     out.push('');
-    out.push('제가 챙긴 건 ' + cat.point + ' 정도예요. 거창한 건 아니고요.');
+    out.push('제가 챙긴 건 ' + (cat.id === 'generic' ? '하루 한 번, 제 기준으로 고른 것' : cat.point + ' 정도') + '예요. 거창한 건 아니고요.');
     out.push('');
     out.push('다른 집은 어떻게 하고 있는지 궁금해서 남겨 봅니다.');
     out.push(t.cta);
@@ -610,6 +657,12 @@ function buildCaption(a) {
 }
 
 function stripBullet(s) { return String(s).replace(/^[-•*·]\s*/, ''); }
+
+function stripLabel(s) {
+  return stripBullet(s)
+    .replace(/^(구성|기간|가격|판매가|정가|진행가|입금가|유의|주의|혜택|배송|참고|비고|수수료|증정)\s*[:：]\s*/, '')
+    .trim();
+}
 
 function buildTags(a) {
   const t = a.track, cat = a.cat;
@@ -639,9 +692,11 @@ function buildChecklist(a) {
     : '해당 없음 (자체 콘텐츠) — 협업으로 바뀌면 즉시 추가'));
   list.push('□ 의료법: "치료·완치·개선 보장·예방 효과" 같은 단정 표현 없음');
   list.push('□ 표시광고법: 1위·최초·유일·완벽 같은 근거 없는 최상급 표현 없음');
-  list.push('□ 숫자: ' + (missing.length
-    ? missing.join('·') + '이(가) 가이드라인에 없어 비워 뒀습니다 → 확정 후 채우기'
-    : '가격·기간·구성은 가이드라인 글자 그대로 옮겼는지 확인'));
+  list.push('□ 숫자: ' + ((a.mode === 'collab' || t.key === 'gonggu')
+    ? (missing.length
+      ? missing.join('·') + ' 항목이 가이드라인에 없어 비워 뒀습니다 → 확정 후 채우기'
+      : '가격·기간·구성은 가이드라인 글자 그대로 옮겼는지 확인')
+    : '확인되지 않은 수치(개월 수·효과 기간·함량)를 쓰지 않았는지 확인'));
   list.push('□ 개인 경험 구분: "저는 ~했습니다"로 주관 경험임을 드러냄');
   list.push('□ 아이 얼굴·집 주소·차량번호 등 개인정보 노출 없음');
   list.push('□ 링크: 프로필/댓글로 안내 (본문에 긴 URL 넣지 않기)');
