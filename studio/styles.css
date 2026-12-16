@@ -345,10 +345,9 @@ b{ font-weight: 700; }
   border-radius: 6px;
 }
 .room-ceo{
-  grid-column: span 2;
-  background: linear-gradient(150deg, rgba(255,255,255,.95), rgba(255,244,250,.8) 60%, rgba(245,240,255,.85));
+  background: linear-gradient(150deg, rgba(255,255,255,.95), rgba(255,244,250,.82) 60%, rgba(245,240,255,.88));
   border-style: solid;
-  border-color: rgba(180,150,220,.24);
+  border-color: rgba(180,150,220,.26);
 }
 .room-head{ display: flex; align-items: center; gap: 10px; }
 .avatar{
@@ -837,8 +836,8 @@ b{ font-weight: 700; }
   .hero-desc{ font-size: 13px; }
   .metrics{ grid-template-columns: repeat(2, 1fr); }
   .metric .num{ font-size: 19px; }
-  .room-ceo{ grid-column: span 1; }
-  .floor{ grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .floor{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .room-ceo{ grid-column: 1 / -1; }
   .room{ min-height: 140px; padding: 13px; }
   .board{ grid-template-columns: 1fr; }
   .head-actions{ width: 100%; margin-left: 0; }
